@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  # FastAPI Application
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./ad_service.db
+    volumes:
+      - ./uploads:/app/uploads
+      - ./outputs:/app/outputs
+      - ./ad_service.db:/app/ad_service.db
+    depends_on:
+      - rabbitmq
+    restart: unless-stopped
+
+  # RabbitMQ Consumer Worker
+  consumer:
+    build: .
+    command: python run_rabbitmq_consumer.py
+    environment:
+      - DATABASE_URL=sqlite:///./ad_service.db
+    volumes:
+      - ./uploads:/app/uploads
+      - ./outputs:/app/outputs
+      - ./ad_service.db:/app/ad_service.db
+    depends_on:
+      - rabbitmq
+    restart: unless-stopped
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"    # AMQP port
+      - "15672:15672"  # Management UI
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    restart: unless-stopped
+
+volumes:
+  rabbitmq_data:
